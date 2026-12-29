@@ -239,11 +239,7 @@ curl.exe -sS -X POST http://127.0.0.1:19387/kirara-theme/invalidate
 
 ## 兼容性
 
-`peerDependencies` 声明为 `@deepseek-ai/dsh-tools@^0.2.0-rc.2`，覆盖 DSH 0.2.x 全系列
-（`0.2.0-rc.2` / `0.2.0` / `0.2.1` 均可用）。
-
-`0.3.0` 起会被判 incompatible 并自动禁用。换大版本后如果仍想用，需要 `dsh plugin allow-version`
-显式授权 —— 插件没有针对新版本测过，有崩溃风险。
+本版以 DSH `0.3.0-rc.5` 为测试基准，`engines.dsh` 为 `^0.3.0-rc.5`。宿主提供 DSH 工具服务和 Schemastery，清单将它们标为可选 peer 以避免 pnpm 重复安装。由 0.2 系列升级时，需要重新安装插件并完全重启宿主。插件面板的同步更新不会替换 `package.json`。
 
 已知限制与取舍见[单独一篇](docs/limitations.md)。
 

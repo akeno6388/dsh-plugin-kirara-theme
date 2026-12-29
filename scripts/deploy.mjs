@@ -30,11 +30,11 @@
  * 可用环境变量覆盖：
  *   DSH_HOME               默认 %USERPROFILE%\.dsh
  *   DSH_PROFILE            默认 desktop
- *   DSH_PNPM               pnpm.cjs 绝对路径（默认自动在 DeepSeek Harness 里找）
+ *   DSH_PNPM               pnpm.cjs 绝对路径（先查找宿主安装，未找到时使用 PATH）
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -51,7 +51,7 @@ export const pluginDir = dirname(dirname(fileURLToPath(import.meta.url)));
 export function resolvePaths() {
   const dshHome = process.env.DSH_HOME || join(homedir(), '.dsh');
   const profileName = process.env.DSH_PROFILE || 'desktop';
-  const profileDir = join(dshHome, 'profiles', profileName);
+  const profileDir = process.env.DSH_PROFILE_DIR || join(dshHome, 'profiles', profileName);
   const profileNodeModules = join(profileDir, 'node_modules');
   const installedDir = join(profileNodeModules, ...PLUGIN_NAME.split('/'));
   return { dshHome, profileName, profileDir, profileNodeModules, installedDir };
@@ -130,8 +130,8 @@ export function inspect() {
   );
   const missingPeers = HOST_PACKAGES.filter((name) => pluginManifest.peerDependencies?.[name] === undefined);
   check(
-    missingPeers.length === 0,
-    '插件清单：宿主包声明为 peerDependencies',
+    missingPeers.length === 0 && HOST_PACKAGES.every((name) => pluginManifest.peerDependenciesMeta?.[name]?.optional === true),
+    '插件清单：宿主包声明为可选 peer，防止 pnpm 自动安装',
     missingPeers.length
       ? `缺 peer：${missingPeers.join(', ')} ← 宿主 runtime resolution 不会为它们做拦截`
       : HOST_PACKAGES.map((n) => `${n}@${pluginManifest.peerDependencies[n]}`).join(', '),
@@ -308,27 +308,18 @@ function printReport(result) {
 }
 
 function deploy() {
-  const { profileDir, profileNodeModules } = resolvePaths();
+  const { profileDir } = resolvePaths();
   const pnpm = findPnpm();
-  if (!pnpm) {
-    console.error('找不到 pnpm：请设置 DSH_PNPM 指向 <DSH>/resources/runtime/pnpm/bin/pnpm.cjs');
-    process.exit(2);
-  }
-  console.log(`【部署】pnpm = ${pnpm}`);
-  console.log(`        profile = ${profileDir}`);
-  if (existsSync(profileNodeModules)) {
-    console.log('        清空 node_modules（`file:` 安装是拷贝，pnpm 不会主动重建被改动的副本）');
-    rmSync(profileNodeModules, { recursive: true, force: true });
-  }
-  const run = spawnSync(process.execPath, [pnpm, 'install', '--dir', profileDir, '--no-frozen-lockfile', '--reporter=append-only'], {
-    stdio: 'inherit',
-  });
+  // EduWork 0.5 不再捆绑 pnpm。使用 PATH 时直接启动可执行文件，避免 shell 插值。
+  const args = ['install', '--dir', profileDir, '--ignore-scripts', '--fix-lockfile', '--no-frozen-lockfile', '--reporter=append-only'];
+  const run = pnpm
+    ? spawnSync(process.execPath, [pnpm, ...args], { stdio: 'inherit' })
+    : spawnSync('pnpm', args, { stdio: 'inherit' });
+  if (run.error) throw new Error('无法启动 pnpm，请检查 PATH 或 DSH_PNPM', { cause: run.error });
   if (run.status !== 0) {
     console.error(`pnpm install 失败，退出码 ${run.status}`);
     process.exit(run.status ?? 1);
   }
-  console.log('        提示：pnpm 会报 "Issues with peer dependencies found"，这是**预期**的 ——');
-  console.log('              宿主包由 DSH 的 runtime resolution 提供，不该装进 profile。');
 }
 
 const invokedDirectly = process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1];

@@ -122,7 +122,8 @@ html 背景/边框 → 负 z 的子堆叠上下文（html::before / html::after�
    EduWork 内置的新版 DSH 把同一份源码编译成 `.pI_x6G_sidebarCol`。写死前缀 ⇒ 换一个宿主构建
    就整层静默失效（症状：照片被宿主的不透明列与面板盖死、三列都不透明）。
    后缀唯一性已在客户端全量核对：`_sidebarCol` / `_centerCol` / `_rightbarCol` / `_composerSeat` /
-   `_embeddedBody` / `_fade` 各只对应一个前缀；`_frame`（11 个）与 `_root`（44 个）不唯一 ⇒
+   `_embeddedBody` / `_scrollFade` 各只对应一个前缀（旧版侧栏渐隐的 `_fade` 保留兼容规则，
+   选择器限定在 `_sidebarCol` 内）；`_frame`（11 个）与 `_root`（44 个）不唯一 ⇒
    用「结构 / 属性」锚点区分：
    - **外框** = 唯一「包含侧栏列」的 `_frame`：`[class*="_frame"]:has([class*="_sidebarCol"])`
      （`:has()` 宿主自己也在用）；
@@ -156,8 +157,10 @@ html 背景/边框 → 负 z 的子堆叠上下文（html::before / html::after�
 
 它们不是上面那九条约束，但同样是刻意的设计，改动前需要知道为什么：
 
-- **侧栏底部渐隐**：`[class*="_sidebarCol"] [class*="_fade"]`（24px，`linear-gradient(to bottom, transparent,
-  var(--dsw-specific-sidebar-fill))`）属于「不透明侧栏」时代的产物 —— 列表滚到底时用一截实色把文字压掉。
+- **侧栏滚动区底部渐隐**：当前 DSH `0.3.0-rc.5`（EduWork 内置版）的 `SidebarRoot` 用的是
+  `[class*="_sidebarCol"] [class*="_scrollFade"]`（24px，`linear-gradient(to bottom, transparent,
+  var(--dsw-specific-sidebar-fill))`）；旧版宿主叫 `_fade`，两条选择器共用同一条清底规则。
+  它属于「不透明侧栏」时代的产物 —— 列表滚到底时用一截实色把文字压掉。
   侧栏已经是半透明照片后，这截实色终点与整块面板不再一致，所以清成 `transparent`。
   不要改它的 `height` / `position`：它只是视觉遮罩（`pointer-events:none`），
   清掉底色后列表滚动与命中区完全不变。（宿主自己也认为它不适合透明场景：darwin 下直接 `display:none`。）

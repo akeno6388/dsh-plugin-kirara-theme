@@ -98,9 +98,12 @@ pnpm 在部署时会打印 `[WARN] Issues with peer dependencies found.` —— 
 ```powershell
 node scripts\check-css-parity.mjs           # 一致 ⇒ exit 0
 node scripts\check-css-parity.mjs --dump    # 顺便打印首屏渲染出的完整 CSS
+node scripts\check-sidebar-fade.mjs         # 核对当前宿主 SidebarRoot.scrollFade 类名仍被清底规则覆盖
 ```
 
 它同时断言两个文件里 `SIDEBAR_ALPHA` 等常量取值一致、且结果里不出现 `NaN`。
+`check-sidebar-fade.mjs` 读取 `DSH_INSTALL_DIR` 指向的当前宿主包（DSH 内运行时已自动设置）；
+宿主若再次改掉侧栏渐隐的本地名，它会直接报出缺失的选择器。
 
 ## 生效
 
@@ -195,7 +198,8 @@ curl.exe -sS -k -D - -o NUL --max-redirs 0 `
     （取自 `--dsh-windows-content-radius`），与内容卡左上角圆角对称
 11d. **输入区底座不再有渐变**：`[class*="_composerSeat"]` 的 `backgroundColor` 必须是 `rgba(0,0,0,0)`，
     主界面从顶到底同一种透明度
-11e. **侧栏底部不再有渐隐遮罩**：`[class*="_sidebarCol"] [class*="_fade"]` 的 `backgroundColor` 必须是 `rgba(0,0,0,0)`，
+11e. **侧栏底部不再有渐隐遮罩**：`[class*="_sidebarCol"] [class*="_scrollFade"]`（当前 DSH `0.3.0-rc.5`；
+    旧版 `_fade` 同样覆盖）的 `backgroundColor` 必须是 `rgba(0,0,0,0)`，且 `backgroundImage` 为 `none`；
     账户区上方不再有一条渐变条
 12. **菜单 / 弹出层 / 悬浮按钮不透明**（证明没有误改 `--dsw-specific-sidebar-fill`）。
     这一条同时是标题栏那条规则的体检：插件只覆盖顶层探针的计算后底色，没有覆盖 token 本身
